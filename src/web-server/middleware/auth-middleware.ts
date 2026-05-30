@@ -16,6 +16,7 @@ import {
   getCcsDir,
   getDashboardAuthConfig,
   isDashboardAuthEnabled,
+  isDashboardAuthEnabledCached,
 } from '../../config/config-loader-facade';
 
 // Extend Express Request with session
@@ -84,7 +85,7 @@ export const loginRateLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
-  skip: () => !isDashboardAuthEnabled(),
+  skip: () => !isDashboardAuthEnabledCached(),
 });
 
 /**
@@ -117,7 +118,7 @@ export function createSessionMiddleware(): (
  */
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
   // Skip auth if disabled
-  if (!isDashboardAuthEnabled()) {
+  if (!isDashboardAuthEnabledCached()) {
     return next();
   }
 

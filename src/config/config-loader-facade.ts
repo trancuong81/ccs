@@ -137,3 +137,16 @@ export function updateConfig(updates: Partial<UnifiedConfig>): UnifiedConfig {
 export function hasCachedConfig(): boolean {
   return _configCache !== null;
 }
+
+/**
+ * Cached, env-aware dashboard-auth-enabled check for hot request paths.
+ * Mirrors isDashboardAuthEnabled()'s env precedence but reads config via the
+ * mtime-invalidated cache instead of an uncached disk read+parse on every call.
+ */
+export function isDashboardAuthEnabledCached(): boolean {
+  const envEnabled = process.env.CCS_DASHBOARD_AUTH_ENABLED;
+  if (envEnabled !== undefined) {
+    return envEnabled === 'true' || envEnabled === '1';
+  }
+  return getCachedConfig().dashboard_auth?.enabled ?? false;
+}
