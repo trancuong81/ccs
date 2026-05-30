@@ -86,6 +86,11 @@ class SettingsParser {
     };
   }
 
+  /** Minimal runtime shape guard: settings must be a plain object. */
+  private static isSettingsShape(value: unknown): value is Settings {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
   /**
    * Read JSON file safely (no throw)
    */
@@ -96,7 +101,14 @@ class SettingsParser {
       }
 
       const content = fs.readFileSync(filePath, 'utf8');
-      return JSON.parse(content) as Settings;
+      const parsed: unknown = JSON.parse(content);
+      if (!this.isSettingsShape(parsed)) {
+        if (process.env.CCS_DEBUG) {
+          console.warn(`[!] Ignoring settings file with unexpected shape: ${filePath}`);
+        }
+        return null;
+      }
+      return parsed;
     } catch (error) {
       if (process.env.CCS_DEBUG) {
         console.warn(`[!] Failed to read settings: ${filePath}: ${(error as Error).message}`);
