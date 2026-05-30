@@ -89,6 +89,18 @@ export const loginRateLimiter = rateLimit({
 });
 
 /**
+ * Resolve whether session cookies should set the Secure flag.
+ *
+ * Default false: the dashboard serves plain HTTP, and Secure would stop the
+ * browser from sending the cookie at all. Operators who front the dashboard
+ * with a TLS reverse proxy can opt in via CCS_DASHBOARD_SECURE_COOKIES.
+ */
+export function resolveSecureCookieFlag(): boolean {
+  const value = process.env.CCS_DASHBOARD_SECURE_COOKIES;
+  return value === '1' || value === 'true';
+}
+
+/**
  * Create session middleware configured for CCS dashboard.
  */
 export function createSessionMiddleware(): (
@@ -104,7 +116,7 @@ export function createSessionMiddleware(): (
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: false, // Local CLI uses HTTP
+      secure: resolveSecureCookieFlag(), // false for plain HTTP; opt-in for TLS-fronted deployments
       httpOnly: true,
       maxAge,
       sameSite: 'strict',
