@@ -69,6 +69,7 @@ import {
   buildManagementHeaders,
   type ProxyTarget,
 } from '../proxy/proxy-target-resolver';
+import { fetchWithTimeout } from './fetch-with-timeout';
 import {
   checkNewAccountConflict,
   warnNewAccountConflict,
@@ -253,7 +254,7 @@ export async function requestPasteCallbackStart(
   if (normalizedGitLabBaseUrl) {
     startPath += `&base_url=${encodeURIComponent(normalizedGitLabBaseUrl)}`;
   }
-  const response = await fetch(buildProxyUrl(target, startPath), {
+  const response = await fetchWithTimeout(buildProxyUrl(target, startPath), {
     headers: buildManagementHeaders(target),
   });
 
@@ -379,7 +380,7 @@ async function waitForManualCallbackToken(
     }
 
     if (oauthState) {
-      const response = await fetch(
+      const response = await fetchWithTimeout(
         buildProxyUrl(
           target,
           `/v0/management/get-auth-status?state=${encodeURIComponent(oauthState)}`
@@ -437,7 +438,7 @@ export async function resolvePasteCallbackAuthUrl(
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       buildProxyUrl(target, `/v0/management/get-auth-status?state=${encodeURIComponent(state)}`),
       { headers: buildManagementHeaders(target) }
     );
@@ -872,14 +873,17 @@ export async function handlePasteCallbackMode(
     const callbackProvider = CLIPROXY_CALLBACK_PROVIDER_MAP[provider] || provider;
     trace.record(OAuthTracePhase.PasteCallbackSubmitted, { provider: callbackProvider });
 
-    const callbackResponse = await fetch(buildProxyUrl(target, getManagementOAuthCallbackPath()), {
-      method: 'POST',
-      headers: buildManagementHeaders(target, { 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        provider: callbackProvider,
-        redirect_url: callbackUrl,
-      }),
-    });
+    const callbackResponse = await fetchWithTimeout(
+      buildProxyUrl(target, getManagementOAuthCallbackPath()),
+      {
+        method: 'POST',
+        headers: buildManagementHeaders(target, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          provider: callbackProvider,
+          redirect_url: callbackUrl,
+        }),
+      }
+    );
 
     const callbackData = (await callbackResponse.json()) as {
       status?: string;
@@ -1020,7 +1024,7 @@ async function handleGitLabPatLogin(
     delete process.env['GITLAB_PERSONAL_ACCESS_TOKEN'];
   }
 
-  const response = await fetch(buildProxyUrl(target, '/v0/management/gitlab-auth-url'), {
+  const response = await fetchWithTimeout(buildProxyUrl(target, '/v0/management/gitlab-auth-url'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
