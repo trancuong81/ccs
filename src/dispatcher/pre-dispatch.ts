@@ -12,7 +12,7 @@ import { info } from '../utils/ui';
 import { isCLIProxyProvider } from '../cliproxy/provider-capabilities';
 import { isCopilotSubcommandToken } from '../copilot/constants';
 import { isCursorSubcommandToken, LEGACY_CURSOR_PROFILE_NAME } from '../cursor/constants';
-import { isCacheStale } from '../utils/update-checker';
+import { isCacheStale, isUpdateNotificationEnabled } from '../utils/update-checker';
 import { tryHandleRootCommand } from '../commands/root-command-router';
 import { refreshUpdateCache, showCachedUpdateNotification } from './environment-builder';
 import { printCursorLegacySubcommandDeprecation } from './cli-argument-parser';
@@ -49,7 +49,12 @@ export async function runPreDispatchHandlers(ctx: PreDispatchContext): Promise<b
     'update',
     '--update',
   ];
-  if (process.stdout.isTTY && !process.env['CI'] && !skipUpdateCheck.includes(firstArg ?? '')) {
+  if (
+    process.stdout.isTTY &&
+    !process.env['CI'] &&
+    !skipUpdateCheck.includes(firstArg ?? '') &&
+    isUpdateNotificationEnabled()
+  ) {
     // 1. Show cached update notification (async for proper UI)
     await showCachedUpdateNotification();
 

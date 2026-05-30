@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as https from 'https';
 import { getCcsDir } from './config-manager';
+import { getCachedConfig } from '../config/config-loader-facade';
 
 const CACHE_DIR = path.join(getCcsDir(), 'cache');
 const UPDATE_CHECK_FILE = path.join(CACHE_DIR, 'update-check.json');
@@ -348,6 +349,19 @@ export async function checkForUpdates(
   }
 
   return { status: 'no_update', reason: 'latest' };
+}
+
+/**
+ * Whether the startup "update available" notification is enabled.
+ * Opt-in: defaults to false unless preferences.update_notifications === true.
+ * Never throws - update checks must not crash dispatch.
+ */
+export function isUpdateNotificationEnabled(): boolean {
+  try {
+    return getCachedConfig().preferences?.update_notifications === true;
+  } catch {
+    return false;
+  }
 }
 
 /**

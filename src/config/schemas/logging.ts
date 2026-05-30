@@ -50,4 +50,6 @@ export interface PreferencesConfig {
   telemetry?: boolean;
   /** Enable automatic update checks */
   auto_update?: boolean;
+  /** Show the "update available" notification on startup (default: false) */
+  update_notifications?: boolean;
 }

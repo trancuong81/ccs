@@ -126,6 +126,7 @@ export function createEmptyUnifiedConfig(): UnifiedConfig {
       theme: 'system',
       telemetry: false,
       auto_update: true,
+      update_notifications: false,
     },
     websearch: {
       enabled: true,
