@@ -25,6 +25,7 @@ import {
 } from '../../cliproxy/config/generator';
 import { requireLocalAccessWhenAuthDisabled } from '../middleware/auth-middleware';
 import { loadOrCreateUnifiedConfig, mutateConfig } from '../../config/config-loader-facade';
+import { isBlockedSsrfHost, isAllowedProxyProtocol } from './ssrf-guard';
 
 const router = Router();
 
@@ -202,6 +203,15 @@ router.post('/test', async (req: Request, res: Response) => {
     // Host is required, port is optional (uses protocol defaults)
     if (!host) {
       res.status(400).json({ error: 'Host is required' });
+      return;
+    }
+
+    if (!isAllowedProxyProtocol(protocol)) {
+      res.status(400).json({ error: 'Unsupported protocol; only http and https are allowed' });
+      return;
+    }
+    if (isBlockedSsrfHost(String(host))) {
+      res.status(400).json({ error: 'Host is not allowed (private or link-local address)' });
       return;
     }
 

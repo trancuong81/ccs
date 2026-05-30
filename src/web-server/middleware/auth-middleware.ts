@@ -129,28 +129,32 @@ export function createSessionMiddleware(): (
  * Only active when dashboard_auth.enabled = true.
  */
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
-  // Skip auth if disabled
-  if (!isDashboardAuthEnabledCached()) {
-    return next();
-  }
-
-  // Allow public paths (case-insensitive)
   const pathLower = req.path.toLowerCase();
-  if (PUBLIC_PATHS.some((p) => pathLower.startsWith(p))) {
+  const isPublicPath = PUBLIC_PATHS.some((p) => pathLower.startsWith(p));
+  const isApiPath = req.path.startsWith('/api/');
+
+  // Skip auth if disabled, but still require loopback for non-public /api routes
+  if (!isDashboardAuthEnabledCached()) {
+    if (isApiPath && !isPublicPath) {
+      if (!requireLocalAccessWhenAuthDisabled(req, res)) {
+        return; // helper already sent 403
+      }
+    }
     return next();
   }
 
-  // Allow static assets and SPA routes (non-API)
-  if (!req.path.startsWith('/api/')) {
+  if (isPublicPath) {
     return next();
   }
 
-  // Check session
+  if (!isApiPath) {
+    return next();
+  }
+
   if (req.session?.authenticated) {
     return next();
   }
 
-  // Unauthorized
   res.status(401).json({ error: 'Authentication required' });
 }
 
