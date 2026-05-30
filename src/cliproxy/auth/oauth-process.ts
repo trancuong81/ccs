@@ -86,6 +86,17 @@ interface ProcessState {
 }
 
 /**
+ * Build the environment for the spawned OAuth/proxy child process.
+ * Strips the user's GitLab PAT — forwarded via the management API, never
+ * needed in the child env, and must not leak to the downstream runtime.
+ */
+export function buildChildEnv(parentEnv: NodeJS.ProcessEnv, tokenDir: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...parentEnv, CLI_PROXY_AUTH_DIR: tokenDir };
+  delete env.GITLAB_PERSONAL_ACCESS_TOKEN;
+  return env;
+}
+
+/**
  * Handle project selection prompt
  */
 async function handleProjectSelection(
@@ -715,7 +726,7 @@ export function executeOAuthProcess(options: OAuthProcessOptions): Promise<Accou
 
     const authProcess = spawn(binaryPath, args, {
       stdio: [stdinMode, 'pipe', 'pipe'],
-      env: { ...process.env, CLI_PROXY_AUTH_DIR: tokenDir },
+      env: buildChildEnv(process.env, tokenDir),
     });
 
     // H7: Mutable ref for stdin keepalive interval (set later, needed in cleanup)
