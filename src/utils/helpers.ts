@@ -10,6 +10,16 @@ export function error(message: string): never {
   process.exit(1);
 }
 
+const warnedUnsetEnvVars = new Set<string>();
+
+function warnUnsetEnvVar(name: string): void {
+  if (warnedUnsetEnvVars.has(name)) return;
+  warnedUnsetEnvVars.add(name);
+  console.warn(
+    `[!] expandPath: environment variable "${name}" is not set; substituting empty string.`
+  );
+}
+
 /**
  * Path expansion (~ and env vars)
  */
@@ -25,12 +35,24 @@ export function expandPath(pathStr: string): string {
   }
 
   // Expand environment variables (Windows and Unix)
-  pathStr = pathStr.replace(/\$\{([^}]+)\}/g, (_, name) => process.env[name] || '');
-  pathStr = pathStr.replace(/\$([A-Z_][A-Z0-9_]*)/gi, (_, name) => process.env[name] || '');
+  pathStr = pathStr.replace(/\$\{([^}]+)\}/g, (_, name) => {
+    const value = process.env[name];
+    if (value === undefined || value === '') warnUnsetEnvVar(name);
+    return value || '';
+  });
+  pathStr = pathStr.replace(/\$([A-Z_][A-Z0-9_]*)/gi, (_, name) => {
+    const value = process.env[name];
+    if (value === undefined || value === '') warnUnsetEnvVar(name);
+    return value || '';
+  });
 
   // Windows %VAR% style
   if (process.platform === 'win32') {
-    pathStr = pathStr.replace(/%([^%]+)%/g, (_, name) => process.env[name] || '');
+    pathStr = pathStr.replace(/%([^%]+)%/g, (_, name) => {
+      const value = process.env[name];
+      if (value === undefined || value === '') warnUnsetEnvVar(name);
+      return value || '';
+    });
   }
 
   return path.normalize(pathStr);
