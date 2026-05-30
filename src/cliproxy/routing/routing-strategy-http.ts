@@ -5,6 +5,7 @@ import {
   getProxyTarget,
   type ProxyTarget,
 } from '../proxy/proxy-target-resolver';
+import { warnInsecureTls } from '../proxy/insecure-tls-warning';
 
 const ROUTING_TIMEOUT_MS = 5000;
 const CLIPROXY_ROUTING_MANAGEMENT_PATH = '/v0/management/routing/strategy';
@@ -40,6 +41,7 @@ export async function fetchCliproxyRoutingResponse(
     }
   }
 
+  warnInsecureTls(target.host);
   return new Promise<Response>((resolve, reject) => {
     const agent = new https.Agent({ rejectUnauthorized: false });
     let settled = false;

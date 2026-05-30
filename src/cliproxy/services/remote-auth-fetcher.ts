@@ -10,6 +10,7 @@ import {
   buildManagementHeaders,
   ProxyTarget,
 } from '../proxy/proxy-target-resolver';
+import { warnInsecureTls } from '../proxy/insecure-tls-warning';
 import { getProviderDisplayName, mapExternalProviderName } from '../provider-capabilities';
 import type { CLIProxyProvider } from '../types';
 
@@ -35,6 +36,7 @@ async function fetchRemoteAuthResponse(
     }
   }
 
+  warnInsecureTls(target.host);
   return new Promise<Response>((resolve, reject) => {
     const agent = new https.Agent({ rejectUnauthorized: false });
     let settled = false;

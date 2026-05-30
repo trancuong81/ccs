@@ -10,10 +10,19 @@ import {
   validateIncomingProxyAuth,
 } from './messages-route';
 import { writeJson } from './http-helpers';
+import { warnInsecureTls } from '../../cliproxy/proxy/insecure-tls-warning';
 
 const REQUEST_ID_HEADER = 'x-ccs-request-id';
 // Loose UUID-ish guard: accepts UUIDs and similar opaque ids; rejects empty / control chars.
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
+
+function resolveUpstreamHost(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).host;
+  } catch {
+    return baseUrl || 'upstream';
+  }
+}
 
 function resolveInboundRequestId(headers: http.IncomingHttpHeaders): string {
   const raw = headers[REQUEST_ID_HEADER];
@@ -38,9 +47,11 @@ export function startOpenAICompatProxyServer(options: OpenAICompatProxyServerOpt
     host,
     port: options.port,
   });
-  const insecureDispatcher = options.insecure
-    ? new Agent({ connect: { rejectUnauthorized: false } })
-    : undefined;
+  let insecureDispatcher: Agent | undefined;
+  if (options.insecure) {
+    warnInsecureTls(resolveUpstreamHost(options.profile.baseUrl));
+    insecureDispatcher = new Agent({ connect: { rejectUnauthorized: false } });
+  }
   const server = http.createServer((req, res) => {
     const requestId = resolveInboundRequestId(req.headers);
     res.setHeader(REQUEST_ID_HEADER, requestId);

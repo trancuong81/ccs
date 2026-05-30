@@ -1,6 +1,7 @@
 import * as http from 'http';
 import * as https from 'https';
 import { URL } from 'url';
+import { warnInsecureTls } from '../proxy/insecure-tls-warning';
 import {
   normalizeCodexModelId,
   parseCodexUnsupportedModelError,
@@ -617,6 +618,7 @@ export class CodexReasoningProxy {
     };
 
     if (upstreamUrl.protocol === 'https:' && this.config.allowSelfSigned) {
+      warnInsecureTls(upstreamUrl.hostname);
       options.rejectUnauthorized = false;
     }
 

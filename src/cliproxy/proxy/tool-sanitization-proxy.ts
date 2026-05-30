@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { URL } from 'url';
+import { warnInsecureTls } from './insecure-tls-warning';
 import { ToolNameMapper, type Tool, type ContentBlock } from '../ai-providers/tool-name-mapper';
 import { sanitizeToolSchemas } from '../ai-providers/schema-sanitizer';
 import {
@@ -622,6 +623,7 @@ export class ToolSanitizationProxy {
     };
 
     if (upstreamUrl.protocol === 'https:' && this.config.allowSelfSigned) {
+      warnInsecureTls(upstreamUrl.hostname);
       options.rejectUnauthorized = false;
     }
 

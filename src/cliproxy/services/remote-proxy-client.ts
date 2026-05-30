@@ -7,6 +7,7 @@
 
 import * as https from 'https';
 import { getRemoteDefaultPort, validateRemotePort } from '../config/config-generator';
+import { warnInsecureTls } from '../proxy/insecure-tls-warning';
 
 /** Error codes for remote proxy status */
 export type RemoteProxyErrorCode =
@@ -185,9 +186,10 @@ function getErrorMessage(errorCode: RemoteProxyErrorCode, rawError?: string): st
 /**
  * Create a custom HTTPS agent for self-signed certificate support
  */
-function createHttpsAgent(allowSelfSigned: boolean): https.Agent | undefined {
+function createHttpsAgent(allowSelfSigned: boolean, host: string): https.Agent | undefined {
   if (!allowSelfSigned) return undefined;
 
+  warnInsecureTls(host);
   return new https.Agent({
     rejectUnauthorized: false,
   });
@@ -243,7 +245,7 @@ export async function checkRemoteProxy(
 
       // Use native https module for self-signed cert support
       response = await new Promise<Response>((resolve, reject) => {
-        const agent = createHttpsAgent(true);
+        const agent = createHttpsAgent(true, host);
         let settled = false;
 
         const settle = (callback: () => void) => {
