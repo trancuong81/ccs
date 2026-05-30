@@ -44,6 +44,9 @@ logs/
 # CI-generated files
 .dev-release-info.json
 
+# Repo analysis reports (mc-analyze-repo)
+REPO_ANALYSIS_*.md
+
 # Test coverage
 ui/coverage/
 
