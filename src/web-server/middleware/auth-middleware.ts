@@ -199,7 +199,12 @@ function isHttpOrigin(origin: URL): boolean {
 
 export function isDashboardWebSocketOriginAllowed(req: IncomingMessage): boolean {
   const originHeader = getSingleHeader(req.headers.origin);
-  if (!originHeader) return true;
+  if (!originHeader) {
+    // Non-browser clients (curl/scripts) omit Origin. Allow only from
+    // loopback; reject remote no-Origin upgrades so the origin check is not
+    // a defense-in-depth bypass on network binds.
+    return isLoopbackRemoteAddress(req.socket.remoteAddress);
+  }
 
   let origin: URL;
   try {
