@@ -15,6 +15,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
 import { getClaudeConfigDir } from '../utils/claude-config-path';
+import { createLogger } from '../services/logging/logger';
+
+const logger = createLogger('usage.jsonl-parser');
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -57,7 +60,7 @@ interface JsonlAssistantEntry {
 export interface ParserOptions {
   /** Max files to parse concurrently (default: 10) */
   concurrency?: number;
-  /** Skip files older than this date */
+  /** Skip files whose mtime predates this date, and drop entries older than it */
   minDate?: Date;
   /** Custom projects directory (default: ~/.claude/projects) */
   projectsDir?: string;
@@ -165,8 +168,11 @@ export async function parseJsonlFile(
         entries.push(entry);
       }
     }
-  } catch {
-    // File read/stream error - return whatever was parsed so far
+  } catch (error) {
+    logger.debug('usage.parse_file_failed', 'Failed to read/parse JSONL file', {
+      filePath,
+      error: error instanceof Error ? error.message : String(error),
+    });
   } finally {
     rl?.close();
     fileStream?.destroy();
@@ -187,11 +193,15 @@ function decodeProjectPath(projectDir: string): string {
 /**
  * Parse all JSONL files in a single project directory
  */
-export async function parseProjectDirectory(projectDir: string): Promise<RawUsageEntry[]> {
+export async function parseProjectDirectory(
+  projectDir: string,
+  minDate?: Date
+): Promise<RawUsageEntry[]> {
   const entries: RawUsageEntry[] = [];
 
   // Get project path from directory name (e.g., "-home-kai-project" -> "/home/kai/project")
   const projectPath = decodeProjectPath(projectDir);
+  const minTime = minDate?.getTime();
 
   try {
     const files = await fs.promises.readdir(projectDir);
@@ -200,11 +210,27 @@ export async function parseProjectDirectory(projectDir: string): Promise<RawUsag
     // Parse files sequentially within a project to avoid too many open handles
     for (const file of jsonlFiles) {
       const filePath = path.join(projectDir, file);
+      if (minTime !== undefined) {
+        try {
+          const stat = await fs.promises.stat(filePath);
+          if (stat.mtimeMs < minTime) {
+            continue; // file untouched since before the window; skip parse
+          }
+        } catch (error) {
+          logger.debug('usage.stat_failed', 'Failed to stat JSONL file', {
+            filePath,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
       const fileEntries = await parseJsonlFile(filePath, projectPath);
       entries.push(...fileEntries);
     }
-  } catch {
-    // Directory access error - skip silently
+  } catch (error) {
+    logger.debug('usage.readdir_failed', 'Failed to read project directory', {
+      projectDir,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 
   return entries;
@@ -232,7 +258,11 @@ export function findProjectDirectories(projectsDir?: string): string[] {
     return entries
       .filter((entry) => entry.isDirectory())
       .map((entry) => path.join(dir, entry.name));
-  } catch {
+  } catch (error) {
+    logger.debug('usage.find_projects_failed', 'Failed to list project directories', {
+      dir,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return [];
   }
 }
@@ -264,7 +294,9 @@ export async function scanProjectsDirectory(options: ParserOptions = {}): Promis
   // Process projects in batches for controlled concurrency
   for (let i = 0; i < projectDirs.length; i += concurrency) {
     const batch = projectDirs.slice(i, i + concurrency);
-    const batchResults = await Promise.all(batch.map((dir) => parseProjectDirectory(dir)));
+    const batchResults = await Promise.all(
+      batch.map((dir) => parseProjectDirectory(dir, options.minDate))
+    );
 
     for (const entries of batchResults) {
       allEntries.push(...entries);

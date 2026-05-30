@@ -224,6 +224,12 @@ export async function handleConfigCommand(
       console.log(
         deps.warn('Dashboard may be reachable from other devices that can connect to this machine.')
       );
+      console.log(
+        deps.warn(
+          'Traffic is unencrypted HTTP: login credentials and the session cookie are sent in cleartext.'
+        )
+      );
+      console.log(deps.info('For remote access, front the dashboard with a TLS reverse proxy.'));
       if (!authConfig.enabled) {
         console.log(deps.info('Protect it before sharing: ccs config auth setup'));
       }

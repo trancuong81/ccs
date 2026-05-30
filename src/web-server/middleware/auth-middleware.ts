@@ -16,6 +16,7 @@ import {
   getCcsDir,
   getDashboardAuthConfig,
   isDashboardAuthEnabled,
+  isDashboardAuthEnabledCached,
 } from '../../config/config-loader-facade';
 
 // Extend Express Request with session
@@ -84,8 +85,20 @@ export const loginRateLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
-  skip: () => !isDashboardAuthEnabled(),
+  skip: () => !isDashboardAuthEnabledCached(),
 });
+
+/**
+ * Resolve whether session cookies should set the Secure flag.
+ *
+ * Default false: the dashboard serves plain HTTP, and Secure would stop the
+ * browser from sending the cookie at all. Operators who front the dashboard
+ * with a TLS reverse proxy can opt in via CCS_DASHBOARD_SECURE_COOKIES.
+ */
+export function resolveSecureCookieFlag(): boolean {
+  const value = process.env.CCS_DASHBOARD_SECURE_COOKIES;
+  return value === '1' || value === 'true';
+}
 
 /**
  * Create session middleware configured for CCS dashboard.
@@ -103,7 +116,7 @@ export function createSessionMiddleware(): (
     resave: false,
     saveUninitialized: false,
     cookie: {
-      secure: false, // Local CLI uses HTTP
+      secure: resolveSecureCookieFlag(), // false for plain HTTP; opt-in for TLS-fronted deployments
       httpOnly: true,
       maxAge,
       sameSite: 'strict',
@@ -117,7 +130,7 @@ export function createSessionMiddleware(): (
  */
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
   // Skip auth if disabled
-  if (!isDashboardAuthEnabled()) {
+  if (!isDashboardAuthEnabledCached()) {
     return next();
   }
 
@@ -186,7 +199,12 @@ function isHttpOrigin(origin: URL): boolean {
 
 export function isDashboardWebSocketOriginAllowed(req: IncomingMessage): boolean {
   const originHeader = getSingleHeader(req.headers.origin);
-  if (!originHeader) return true;
+  if (!originHeader) {
+    // Non-browser clients (curl/scripts) omit Origin. Allow only from
+    // loopback; reject remote no-Origin upgrades so the origin check is not
+    // a defense-in-depth bypass on network binds.
+    return isLoopbackRemoteAddress(req.socket.remoteAddress);
+  }
 
   let origin: URL;
   try {
