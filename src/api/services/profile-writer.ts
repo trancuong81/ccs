@@ -82,7 +82,7 @@ function rollbackSettingsFile(
   existedBefore: boolean
 ): void {
   if (existedBefore && previousContent !== null) {
-    fs.writeFileSync(filePath, previousContent, 'utf8');
+    fs.writeFileSync(filePath, previousContent, { encoding: 'utf8', mode: 0o600 });
     return;
   }
 
@@ -133,8 +133,11 @@ function createSettingsFile(
 
   const settingsExisted = fs.existsSync(settingsPath);
   const previousSettingsContent = settingsExisted ? fs.readFileSync(settingsPath, 'utf8') : null;
-  fs.mkdirSync(ccsDir, { recursive: true });
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n', 'utf8');
+  fs.mkdirSync(ccsDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n', {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
 
   try {
     ensureWebSearchMcpOrThrow();
@@ -173,7 +176,7 @@ function updateLegacyConfig(name: string, target: TargetType = 'claude'): void {
   }
 
   if (!fs.existsSync(ccsDir)) {
-    fs.mkdirSync(ccsDir, { recursive: true });
+    fs.mkdirSync(ccsDir, { recursive: true, mode: 0o700 });
   }
 
   // Write config atomically
@@ -223,12 +226,15 @@ function createApiProfileUnified(
   };
 
   if (!fs.existsSync(ccsDir)) {
-    fs.mkdirSync(ccsDir, { recursive: true });
+    fs.mkdirSync(ccsDir, { recursive: true, mode: 0o700 });
   }
 
   const settingsExisted = fs.existsSync(settingsPath);
   const previousSettingsContent = settingsExisted ? fs.readFileSync(settingsPath, 'utf8') : null;
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n', {
+    encoding: 'utf8',
+    mode: 0o600,
+  });
 
   try {
     ensureWebSearchMcpOrThrow();
