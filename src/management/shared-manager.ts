@@ -73,6 +73,7 @@ class SharedManager {
       { name: 'commands', type: 'directory' },
       { name: 'skills', type: 'directory' },
       { name: 'agents', type: 'directory' },
+      { name: 'hooks', type: 'directory' },
       { name: 'plugins', type: 'directory' },
       { name: 'settings.json', type: 'file' },
     ];

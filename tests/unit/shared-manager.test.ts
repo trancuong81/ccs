@@ -551,4 +551,23 @@ describe('SharedManager', () => {
       expect(fs.existsSync(path.join(instancePath, 'plugins', 'marketplaces'))).toBe(true);
     });
   });
+
+  describe('hooks shared symlink', () => {
+    it('links instance/hooks through shared to ~/.claude/hooks', () => {
+      const manager = new SharedManager();
+      const instancePath = instanceDir('hooks-instance');
+      fs.mkdirSync(instancePath, { recursive: true });
+
+      manager.linkSharedDirectories(instancePath);
+
+      const instanceHooks = path.join(instancePath, 'hooks');
+      const sharedHooks = path.join(ccsDir(), 'shared', 'hooks');
+      const claudeHooks = path.join(claudeDir(), 'hooks');
+
+      expect(fs.lstatSync(instanceHooks).isSymbolicLink()).toBe(true);
+      expect(fs.lstatSync(sharedHooks).isSymbolicLink()).toBe(true);
+      // instance/hooks -> shared/hooks -> ~/.claude/hooks
+      expect(fs.realpathSync(instanceHooks)).toBe(fs.realpathSync(claudeHooks));
+    });
+  });
 });

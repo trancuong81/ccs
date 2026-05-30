@@ -731,7 +731,7 @@ describe('web-server shared-routes', () => {
     const claudeConfigDir = path.join(tempHome, 'custom-claude');
     process.env.CLAUDE_CONFIG_DIR = claudeConfigDir;
 
-    for (const linkType of ['commands', 'skills', 'agents']) {
+    for (const linkType of ['commands', 'skills', 'agents', 'hooks']) {
       const targetDir = path.join(claudeConfigDir, linkType);
       fs.mkdirSync(targetDir, { recursive: true });
 
@@ -771,7 +771,7 @@ describe('web-server shared-routes', () => {
     const sharedDir = path.join(ccsDir, 'shared');
     const claudeConfigDir = path.join(tempHome, '.claude');
 
-    for (const linkType of ['commands', 'skills', 'agents']) {
+    for (const linkType of ['commands', 'skills', 'agents', 'hooks']) {
       const targetDir = path.join(claudeConfigDir, linkType);
       fs.mkdirSync(targetDir, { recursive: true });
       createDirectorySymlink(targetDir, path.join(sharedDir, linkType));

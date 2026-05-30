@@ -68,15 +68,20 @@ describe('checkSymlinkStatus', () => {
     expect(result.valid).toBe(false);
     expect(result.mode).toBe('none');
     expect(result.message).toBe('Shared resources not configured');
-    expect(result.links).toEqual({ commands: 'missing', skills: 'missing', agents: 'missing' });
+    expect(result.links).toEqual({
+      commands: 'missing',
+      skills: 'missing',
+      agents: 'missing',
+      hooks: 'missing',
+    });
   });
 
   // ---------------------------------------------------------------------------
   // Windows copy-fallback mode: all three are non-empty directories
   // ---------------------------------------------------------------------------
 
-  it('reports valid copy mode when all three entries are non-empty directories (Windows fallback)', () => {
-    for (const entryType of ['commands', 'skills', 'agents']) {
+  it('reports valid copy mode when all entries are non-empty directories (Windows fallback)', () => {
+    for (const entryType of ['commands', 'skills', 'agents', 'hooks']) {
       const dir = path.join(sharedDir, entryType);
       fs.mkdirSync(dir, { recursive: true });
       // Place a file so the directory is non-empty.
@@ -87,16 +92,21 @@ describe('checkSymlinkStatus', () => {
     expect(result.valid).toBe(true);
     expect(result.mode).toBe('copy');
     expect(result.message).toBe('Copies active (Windows fallback)');
-    expect(result.links).toEqual({ commands: 'copy', skills: 'copy', agents: 'copy' });
+    expect(result.links).toEqual({
+      commands: 'copy',
+      skills: 'copy',
+      agents: 'copy',
+      hooks: 'copy',
+    });
   });
 
   // ---------------------------------------------------------------------------
   // Symlink mode: all three are valid symlinks to CLAUDE_CONFIG_DIR/<type>
   // ---------------------------------------------------------------------------
 
-  it('reports valid symlink mode when all three entries are correct symlinks', () => {
+  it('reports valid symlink mode when all entries are correct symlinks', () => {
     const claudeConfigDir = process.env.CLAUDE_CONFIG_DIR as string;
-    for (const entryType of ['commands', 'skills', 'agents']) {
+    for (const entryType of ['commands', 'skills', 'agents', 'hooks']) {
       const target = path.join(claudeConfigDir, entryType);
       fs.mkdirSync(target, { recursive: true });
       const symlinkType = process.platform === 'win32' ? 'junction' : 'dir';
@@ -107,7 +117,12 @@ describe('checkSymlinkStatus', () => {
     expect(result.valid).toBe(true);
     expect(result.mode).toBe('symlink');
     expect(result.message).toBe('Symlinks active');
-    expect(result.links).toEqual({ commands: 'symlink', skills: 'symlink', agents: 'symlink' });
+    expect(result.links).toEqual({
+      commands: 'symlink',
+      skills: 'symlink',
+      agents: 'symlink',
+      hooks: 'symlink',
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -156,7 +171,7 @@ describe('checkSymlinkStatus', () => {
   // ---------------------------------------------------------------------------
 
   it('treats an empty directory as missing, not a valid copy', () => {
-    for (const entryType of ['commands', 'skills', 'agents']) {
+    for (const entryType of ['commands', 'skills', 'agents', 'hooks']) {
       fs.mkdirSync(path.join(sharedDir, entryType), { recursive: true });
       // intentionally empty
     }
@@ -165,6 +180,32 @@ describe('checkSymlinkStatus', () => {
     // All entries empty -> all missing -> mode none
     expect(result.valid).toBe(false);
     expect(result.mode).toBe('none');
-    expect(result.links).toEqual({ commands: 'missing', skills: 'missing', agents: 'missing' });
+    expect(result.links).toEqual({
+      commands: 'missing',
+      skills: 'missing',
+      agents: 'missing',
+      hooks: 'missing',
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // hooks participates in the status check: a missing hooks link makes the
+  // overall state mixed even when the other three are valid symlinks.
+  // ---------------------------------------------------------------------------
+
+  it('reports mixed when hooks is missing but the other entries are symlinks', () => {
+    const claudeConfigDir = process.env.CLAUDE_CONFIG_DIR as string;
+    for (const entryType of ['commands', 'skills', 'agents']) {
+      const target = path.join(claudeConfigDir, entryType);
+      fs.mkdirSync(target, { recursive: true });
+      const symlinkType = process.platform === 'win32' ? 'junction' : 'dir';
+      fs.symlinkSync(target, path.join(sharedDir, entryType), symlinkType as fs.symlink.Type);
+    }
+    // hooks intentionally absent
+
+    const result = checkSymlinkStatus();
+    expect(result.valid).toBe(false);
+    expect(result.mode).toBe('mixed');
+    expect(result.links.hooks).toBe('missing');
   });
 });

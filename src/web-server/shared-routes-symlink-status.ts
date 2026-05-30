@@ -1,7 +1,7 @@
 /**
  * Shared Routes — Symlink / copy status checker
  *
- * Reports whether shared resources (commands, skills, agents) under
+ * Reports whether shared resources (commands, skills, agents, hooks) under
  * ~/.ccs/shared/ are configured as symlinks pointing to ~/.claude/,
  * as directory copies (Windows fallback), or are missing.
  *
@@ -25,17 +25,18 @@ interface LinkDetail {
 interface SymlinkStatusResult {
   valid: boolean;
   message: string;
-  /** Overall configuration mode derived from the three entries. */
+  /** Overall configuration mode derived from the shared entries. */
   mode: 'symlink' | 'copy' | 'mixed' | 'none';
   /** Per-entry classification for diagnostics. */
   links: {
     commands: LinkMode;
     skills: LinkMode;
     agents: LinkMode;
+    hooks: LinkMode;
   };
 }
 
-const SHARED_ENTRY_TYPES = ['commands', 'skills', 'agents'] as const;
+const SHARED_ENTRY_TYPES = ['commands', 'skills', 'agents', 'hooks'] as const;
 type SharedEntryType = (typeof SHARED_ENTRY_TYPES)[number];
 
 function classifyEntry(linkPath: string, expectedTarget: string): LinkMode {
@@ -83,7 +84,7 @@ export function checkSymlinkStatus(): SymlinkStatusResult {
       valid: false,
       message: 'Shared directory not found',
       mode: 'none',
-      links: { commands: 'missing', skills: 'missing', agents: 'missing' },
+      links: { commands: 'missing', skills: 'missing', agents: 'missing', hooks: 'missing' },
     };
   }
 
@@ -91,6 +92,7 @@ export function checkSymlinkStatus(): SymlinkStatusResult {
     commands: { mode: 'missing' },
     skills: { mode: 'missing' },
     agents: { mode: 'missing' },
+    hooks: { mode: 'missing' },
   };
 
   for (const entryType of SHARED_ENTRY_TYPES) {
@@ -110,6 +112,7 @@ export function checkSymlinkStatus(): SymlinkStatusResult {
     commands: details.commands.mode,
     skills: details.skills.mode,
     agents: details.agents.mode,
+    hooks: details.hooks.mode,
   };
 
   const allSymlink = modes.every((m) => m === 'symlink');
