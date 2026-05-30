@@ -13,15 +13,21 @@ import { getDashboardAuthConfig } from '../../config/config-loader-facade';
 
 /**
  * Timing-safe string comparison to prevent timing attacks.
- * Returns true if strings match, false otherwise.
+ * Hashes both inputs to a fixed length first so the comparison is
+ * constant-time regardless of input length and leaks no length info.
  */
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    // Still compare to avoid length-based timing leak
-    crypto.timingSafeEqual(Buffer.from(a), Buffer.from(a));
-    return false;
-  }
-  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+export function timingSafeEqual(a: string, b: string): boolean {
+  const aHash = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const bHash = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(aHash, bHash);
+}
+
+/**
+ * Validate that a string is a well-formed bcrypt hash.
+ * Guards bcrypt.compare against malformed config values.
+ */
+export function isValidBcryptHash(hash: string): boolean {
+  return /^\$2[aby]?\$\d{2}\$.{53}$/.test(hash);
 }
 
 const router = Router();
@@ -94,8 +100,7 @@ router.post('/login', loginRateLimiter, async (req: Request, res: Response) => {
   }
 
   // Validate bcrypt hash format to prevent bcrypt.compare errors
-  const isBcryptHash = /^\$2[aby]?\$\d{2}\$.{53}$/.test(authConfig.password_hash);
-  if (!isBcryptHash) {
+  if (!isValidBcryptHash(authConfig.password_hash)) {
     res.status(500).json({ error: 'Invalid password hash format in config' });
     return;
   }
